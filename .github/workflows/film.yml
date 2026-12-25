@@ -1,30 +1,31 @@
-name: Stills
+name: Blender studies
 on: push
 permissions:
-  actions: read
   contents: read
 jobs:
-  photos:
+  still:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        subject: [cell,earth,galaxy]
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          github-token: ${{ github.token }}
-          run-id: 51787859839
-          merge-multiple: true
+          python-version: '3.11'
       - run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
-          mkdir -p photos/clean photos/fa
-          for i in 0 {2..12}; do echo "file part$i.mp4" >> list; done
-          ffmpeg -loglevel error -f concat -safe 0 -i list -c copy clean.mp4
-          for t in 2 6 13 19 27 31 37 45 52 61 69 75 82 86 89; do
-            ffmpeg -loglevel error -ss $t -i clean.mp4 -frames:v 1 -q:v 1 photos/clean/$t.jpg
-            ffmpeg -loglevel error -ss $t -i Cosmos-Three.mp4 -frames:v 1 -q:v 1 photos/fa/$t.jpg
-          done
-          cp contact.jpg photos/
+          pip install -q bpy==4.3.0 numpy==1.26.4 pillow
+          if [ "${{ matrix.subject }}" = earth ]; then
+            base=https://raw.githubusercontent.com/mrdoob/three.js/r170/examples/textures/planets
+            curl --retry 5 -fsSL "$base/earth_atmos_2048.jpg" -o earth.jpg
+            curl --retry 5 -fsSL "$base/earth_clouds_1024.png" -o clouds.png
+          fi
+          python still.py ${{ matrix.subject }}
       - uses: actions/upload-artifact@v4
         with:
-          name: Stills
-          path: photos/
-          retention-days: 7
+          name: ${{ matrix.subject }}
+          path: |
+            ${{ matrix.subject }}.png
+            ${{ matrix.subject }}.jpg
+          retention-days: 10
