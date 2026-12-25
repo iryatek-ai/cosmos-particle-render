@@ -87,17 +87,28 @@ elif name=='earth':
  def tex(file):
   t=n.new('ShaderNodeTexImage');t.image=b.data.images.load(os.path.abspath(file));return t
  t=tex('earth.jpg');l.new(t.outputs[0],p.inputs['Base Color'])
- o=ball((0,0,0),(2.42,)*3,m,192);o.rotation_euler=(-pi/2,1.35,0)
+ o=ball((0,0,0),(2.42,)*3,m,192);o.rotation_euler=(0,0,0)
+ def iran(obj):
+  mesh=obj.data;uv=mesh.uv_layers.active.data;lat=math.radians(32.4)
+  for face in mesh.polygons:
+   coords=[]
+   for idx in face.loop_indices:
+    x,y,z=mesh.vertices[mesh.loops[idx].vertex_index].co.normalized()
+    lon=math.atan2(x,z*cos(lat)-y*sin(lat))
+    coords.append((idx,(.5+53.7/360+lon/(2*pi))%1,.5+math.asin(max(-1,min(1,y*cos(lat)+z*sin(lat))))/pi))
+   wrap=max(i[1] for i in coords)-min(i[1] for i in coords)>.5
+   for idx,u,v in coords:uv[idx].uv=(u+int(wrap and u<.5),v)
+ iran(o)
  cl=mat((1,1,1));cn=cl.node_tree.nodes;lk=cl.node_tree.links
  ct=cn.new('ShaderNodeTexImage');ct.image=b.data.images.load(os.path.abspath('clouds.png'));lk.new(ct.outputs[0],cn.get('Principled BSDF').inputs['Alpha'])
- cloud=ball((0,0,0),(2.444,)*3,cl,192);cloud.rotation_euler=o.rotation_euler
+ cloud=ball((0,0,0),(2.444,)*3,cl,192);iran(cloud)
  atm=mat((0,0,0));n=atm.node_tree.nodes;l=atm.node_tree.links
  f=n.new('ShaderNodeLayerWeight');a=n.new('ShaderNodeMath');a.operation='POWER';a.inputs[1].default_value=4
  l.new(f.outputs['Facing'],a.inputs[0]);mix=n.new('ShaderNodeMixShader');l.new(a.outputs[0],mix.inputs[0])
  em=n.new('ShaderNodeEmission');em.inputs[0].default_value=(.24,.52,1,1);em.inputs[1].default_value=1.6
  l.new(n.new('ShaderNodeBsdfTransparent').outputs[0],mix.inputs[1]);l.new(em.outputs[0],mix.inputs[2]);l.new(mix.outputs[0],n.get('Material Output').inputs[0])
  ball((0,0,0),(2.47,)*3,atm,192)
- light((-6,3,3),1450,3,(1,.98,.91));light((4,-1,-5),630,3,(.29,.5,1))
+ light((-5,3,5),1160,3,(1,.98,.91));light((4,-1,-5),630,3,(.29,.5,1))
 else:
  rng=np.random.default_rng(59)
  y,x=np.mgrid[-960:960,-540:540].astype('f')/192
