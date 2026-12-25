@@ -1,47 +1,30 @@
-name: Three cinema
-on: [push]
+name: Stills
+on: push
 permissions:
+  actions: read
   contents: read
 jobs:
-  film:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shot: [0,2,3,4,5,6,7,8,9,10,11,12]
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          curl -fsSL https://raw.githubusercontent.com/mrdoob/three.js/r170/examples/textures/planets/earth_atmos_2048.jpg -o earth.jpg
-          curl -fsSL https://raw.githubusercontent.com/mrdoob/three.js/r170/examples/textures/planets/earth_clouds_1024.png -o clouds.png
-          npm install three@0.180.0 playwright-core@1.55.0 ffmpeg-static
-          export FFMPEG="$PWD/node_modules/ffmpeg-static/ffmpeg"
-          node run.cjs 1080 ${{ matrix.shot }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: reel-${{ matrix.shot }}
-          path: part*.mp4
-          retention-days: 2
-          compression-level: 0
-  join:
-    needs: film
+  photos:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
+          github-token: ${{ github.token }}
+          run-id: 51787859839
           merge-multiple: true
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-noto-core
+          sudo apt-get install -y -qq ffmpeg
+          mkdir -p photos/clean photos/fa
           for i in 0 {2..12}; do echo "file part$i.mp4" >> list; done
-          ffmpeg -loglevel error -f concat -safe 0 -i list -i score.m4a -filter_complex "[0:v]setpts=N/30/TB,ass=fa.ass,fade=in:d=0.4,fade=out:st=90.2:d=0.7[v];[1:a]asplit=2[x][y];[x]atrim=end=8.15[a];[y]atrim=start=16.85,asetpts=PTS-STARTPTS[b];[a][b]acrossfade=d=0.30[s]" -map '[v]' -map '[s]' -c:v libx264 -preset veryfast -crf 15 -c:a aac -b:a 192k -movflags +faststart Cosmos-Three.mp4
-          ffmpeg -loglevel error -i Cosmos-Three.mp4 -vf "fps=1/4,scale=180:320,tile=6x4" -frames:v 1 contact.jpg
-          ffprobe -v error -show_entries stream=codec_name,duration,width,height Cosmos-Three.mp4
+          ffmpeg -loglevel error -f concat -safe 0 -i list -c copy clean.mp4
+          for t in 2 6 13 19 27 31 37 45 52 61 69 75 82 86 89; do
+            ffmpeg -loglevel error -ss $t -i clean.mp4 -frames:v 1 -q:v 1 photos/clean/$t.jpg
+            ffmpeg -loglevel error -ss $t -i Cosmos-Three.mp4 -frames:v 1 -q:v 1 photos/fa/$t.jpg
+          done
+          cp contact.jpg photos/
       - uses: actions/upload-artifact@v4
         with:
-          name: Cinema
-          path: |
-            Cosmos-Three.mp4
-            contact.jpg
+          name: Stills
+          path: photos/
           retention-days: 7
