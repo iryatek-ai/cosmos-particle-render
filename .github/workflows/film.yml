@@ -1,4 +1,4 @@
-name: Cinema
+name: Three cinema
 on: [push]
 permissions:
   contents: read
@@ -8,20 +8,40 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shot: [0,1,2,3,4,5,6,7]
+        shot: [0,2,3,4,5,6,7,8,9,10,11,12]
     steps:
       - uses: actions/checkout@v4
       - run: |
           curl -fsSL https://raw.githubusercontent.com/mrdoob/three.js/r170/examples/textures/planets/earth_atmos_2048.jpg -o earth.jpg
           curl -fsSL https://raw.githubusercontent.com/mrdoob/three.js/r170/examples/textures/planets/earth_clouds_1024.png -o clouds.png
-          python3 -m venv venv
-          venv/bin/pip install -q imageio-ffmpeg==0.6.0 numpy==2.2.6 scipy==1.15.3 opencv-python-headless==4.11.0.86
-          ln -s "$(venv/bin/python -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())')" venv/bin/ffmpeg
-          export PATH="$PWD/venv/bin:$PATH"
-          venv/bin/python render.py 1080 ${{ matrix.shot }}
+          npm install three@0.180.0 playwright-core@1.55.0 ffmpeg-static
+          export FFMPEG="$PWD/node_modules/ffmpeg-static/ffmpeg"
+          node run.cjs 1080 ${{ matrix.shot }}
       - uses: actions/upload-artifact@v4
         with:
           name: reel-${{ matrix.shot }}
           path: part*.mp4
           retention-days: 2
           compression-level: 0
+  join:
+    needs: film
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core
+          for i in 0 {2..12}; do echo "file part$i.mp4" >> list; done
+          ffmpeg -loglevel error -f concat -safe 0 -i list -i score.m4a -filter_complex "[0:v]setpts=N/30/TB,ass=fa.ass,fade=in:d=0.4,fade=out:st=90.2:d=0.7[v];[1:a]asplit=2[x][y];[x]atrim=end=8.15[a];[y]atrim=start=16.85,asetpts=PTS-STARTPTS[b];[a][b]acrossfade=d=0.30[s]" -map '[v]' -map '[s]' -c:v libx264 -preset veryfast -crf 15 -c:a aac -b:a 192k -movflags +faststart Cosmos-Three.mp4
+          ffmpeg -loglevel error -i Cosmos-Three.mp4 -vf "fps=1/4,scale=180:320,tile=6x4" -frames:v 1 contact.jpg
+          ffprobe -v error -show_entries stream=codec_name,duration,width,height Cosmos-Three.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cinema
+          path: |
+            Cosmos-Three.mp4
+            contact.jpg
+          retention-days: 7
